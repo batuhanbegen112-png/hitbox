@@ -114,7 +114,7 @@ object Vm {
                 while (p.isAlive && !booted) {
                     Thread.sleep(15000)
                     if (!started && "root@" in log) {
-                        send("(P=$(ls /dev/vport*); while true; do read X < /sys/class/graphics/fb0/pan; S=0; case $X in *,800) S=375;; esac; dd if=/dev/graphics/fb0 of=$P bs=4096 skip=$S count=375 2>/dev/null; sleep 1; done) &")
+                        send("(P=$(ls /dev/vport*); while true; do read X < /sys/class/graphics/fb0/pan; S=0; case ${'$'}X in *,800) S=375;; esac; dd if=/dev/graphics/fb0 of=${'$'}P bs=4096 skip=${'$'}S count=375 2>/dev/null; sleep 1; done) &")
                         started = true
                     } else if (!started) send("") else send("echo BOOT=$(getprop sys.boot_completed)")
                 }
