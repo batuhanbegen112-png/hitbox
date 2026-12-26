@@ -25,7 +25,7 @@ jobs:
           java-version: '17'
 
       - name: QEMU motorunu ekle
-        run: python3 engine-build/bundle_qemu.py
+        run: python3 engine-build/bundle_qemu.py && python3 engine-build/image_info.py
 
       - name: Gradle kur ve çalıştır
         # NOT: Bu projede gradlew/gradle-wrapper.jar ikili dosyası YOK --
@@ -51,7 +51,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk android-virtual-master.apk
           gh release create "test-${{ github.run_number }}" android-virtual-master.apk --target "${{ github.sha }}" --prerelease \
-            --title "Motor testi (Android henuz acilmiyor)" \
+            --title "Android 5 deneme (ekran henuz yok)" \
             --notes "Deneme surumu. QEMU (GPLv2) ve bagimliliklari Termux paketlerinden alinmistir; kaynak ve derleme tarifleri: https://github.com/termux/termux-packages"
 
       - name: APK'yı yükle (indirilebilir çıktı)
