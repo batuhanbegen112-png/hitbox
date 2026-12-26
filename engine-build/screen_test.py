@@ -27,9 +27,18 @@ for i in range(30):
     send("echo BOOT=$(getprop sys.boot_completed)", 20)
     if has("BOOT=1"): break
 time.sleep(60)
-send("P=$(ls /dev/vport*); input keyevent 82", 30)
-send("screencap -p /data/s.png; ls -l /data/s.png; cat /data/s.png > $P; echo A=$?", 90)
-send("echo MARKRAW; screencap /data/s.raw; ls -l /data/s.raw; dd if=/data/s.raw of=$P bs=65536; echo B=$?", 90)
-send("input tap 240 750", 40)
-send("screencap -p /data/t.png; ls -l /data/t.png; cat /data/t.png > $P; echo C=$?", 90)
+send("P=$(ls /dev/vport*); svc power stayon true; input keyevent 224; input keyevent 82", 40)
+send("input keyevent 3", 40)
+send("dd if=/dev/graphics/fb0 of=$P bs=4096 count=750; echo FB=$?", 90)
 p.kill()
+raw = open("screen.png", "rb").read()
+import zlib, struct
+def png(path, data):
+    rows = b"".join(b"\0" + b"".join(data[y*1920+x:y*1920+x+3] for x in range(0, 1920, 4)) for y in range(800))
+    def ch(t, d): return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    open(path, "wb").write(b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", 480, 800, 8, 2, 0, 0, 0)) + ch(b"IDAT", zlib.compress(rows, 9)) + ch(b"IEND", b""))
+print("fb bayt", len(raw))
+if len(raw) >= 1536000:
+    n = len(raw) // 1536000
+    best = max((raw[i*1536000:(i+1)*1536000] for i in range(n)), key=lambda b: len(zlib.compress(b, 1)))
+    png("screen.png", best)
