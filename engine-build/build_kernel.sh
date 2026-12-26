@@ -14,8 +14,16 @@ open(p,'w').write(s)
 P
 export ARCH=arm64 CROSS_COMPILE="$PWD/../tc/bin/aarch64-linux-android-"
 M=(make HOSTCFLAGS=-fcommon)
-"${M[@]}" ranchu64_defconfig
-./scripts/config -e FB -e FB_VIRTUAL -e VIRTIO_CONSOLE -e VIRTIO_MMIO -e VIRTIO_BLK
+C=""
+for c in ranchu64_defconfig ranchu_defconfig goldfish_defconfig defconfig; do [ -f arch/arm64/configs/$c ] && { C=$c; break; }; done
+echo "CONFIGLER: $(ls arch/arm64/configs | tr '\n' ' ') | SECILEN: $C" > ../configs.txt
+"${M[@]}" $C
+for f in android/configs/android-base.cfg kernel/configs/android-base.config android/configs/android-recommended.cfg kernel/configs/android-recommended.config; do
+  [ -f $f ] && ./scripts/kconfig/merge_config.sh -m .config $f >/dev/null
+done
+"${M[@]}" olddefconfig
+./scripts/config -e FB -e FB_VIRTUAL -e VIRTIO_CONSOLE -e VIRTIO -e VIRTIO_MMIO -e VIRTIO_BLK -e VIRTIO_NET -e SERIAL_AMBA_PL011 -e SERIAL_AMBA_PL011_CONSOLE -e EXT4_FS -e EXT4_FS_SECURITY \
+  -e STAGING -e ANDROID -e ANDROID_BINDER_IPC -e ASHMEM -e ANDROID_LOGGER -e ANDROID_LOW_MEMORY_KILLER -e ANDROID_TIMED_OUTPUT -e SYNC -e SW_SYNC -e ION -e SECURITY_SELINUX -e INPUT_EVDEV -e TUN
 "${M[@]}" olddefconfig
 "${M[@]}" -j"$(nproc)" Image 2>&1 | tail -40
 cp arch/arm64/boot/Image ../kernel-avm
