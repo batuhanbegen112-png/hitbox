@@ -1,0 +1,22 @@
+name: ekran testi
+on:
+  push:
+    branches: [ "android-virtual-master" ]
+    paths: [ "engine-build/build_kernel.sh", "engine-build/screen_test.py", ".github/workflows/screen-test.yml" ]
+permissions:
+  contents: write
+jobs:
+  screen:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-arm bc python2
+      - run: sudo ln -sf /usr/bin/python2 /usr/local/bin/python && bash engine-build/build_kernel.sh > build.txt 2>&1
+      - run: python3 engine-build/screen_test.py
+      - if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          touch serial.txt screen.png build.txt
+          gh release create "screen-${{ github.run_number }}" build.txt serial.txt screen.png $(ls kernel-avm kernel-commit.txt 2>/dev/null) --target "${{ github.sha }}" --prerelease --title "ekran testi ${{ github.run_number }}" --notes "Deneme ciktilari. Cekirdek GPL-2.0: android.googlesource.com/kernel/goldfish (kernel-commit.txt)"
