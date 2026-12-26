@@ -5,6 +5,9 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -56,8 +59,30 @@ class MainActivity : ComponentActivity() {
                         if (!Vm.installed) Vm.install(applicationContext)
                         else if (Vm.running) Vm.stop() else Vm.start(applicationContext, ram.toInt())
                     }) { Text(if (!Vm.installed) "İndir ve kur" else if (Vm.running) "Durdur" else "Başlat") }
-                Text("Deneme sürümü: sanal ekran henüz yok, açılış aşağıda yazı olarak izlenir. İmaj doğrudan Google’dan iner ve Android SDK lisansına tabidir.",
+                Text("Deneme sürümü: açılış birkaç dakika sürebilir. İmaj doğrudan Google’dan iner ve Android SDK lisansına tabidir.",
                     color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+            }
+
+            Vm.frame?.let { bmp ->
+                Panel("Sanal ekran (yavaştır, dokunduktan sonra bekle)") {
+                    Image(bmp.asImageBitmap(), "Sanal Android", Modifier.fillMaxWidth().aspectRatio(0.6f)
+                        .pointerInput(Unit) {
+                            detectTapGestures { o ->
+                                Vm.send("input tap ${(o.x * 480 / size.width).toInt()} ${(o.y * 800 / size.height).toInt()}")
+                            }
+                        })
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf("Geri" to 4, "Ana ekran" to 3, "Son" to 187, "Uyandır" to 224).forEach { (t, k) ->
+                            TextButton(onClick = { Vm.send("input keyevent $k") }) { Text(t) }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        listOf("Yukarı kaydır" to "240 650 240 200", "Aşağı kaydır" to "240 200 240 650",
+                            "Sola" to "420 400 60 400", "Sağa" to "60 400 420 400").forEach { (t, c) ->
+                            TextButton(onClick = { Vm.send("input swipe $c 300") }) { Text(t, fontSize = 11.sp) }
+                        }
+                    }
+                }
             }
 
             Panel("Açılış aşamaları") {

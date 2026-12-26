@@ -27,6 +27,13 @@ jobs:
       - name: QEMU motorunu ekle
         run: python3 engine-build/bundle_qemu.py && python3 engine-build/image_info.py
 
+      - name: Ekranlı çekirdek ve test ramdisk'i
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download screen-6 -p kernel-avm -O app/src/main/assets/kernel-avm
+          python3 -c 'exec(open("engine-build/image_info.py").read()); import urllib.request,zipfile; u=open("app/src/main/assets/image.txt").read().split()[0]; urllib.request.urlretrieve(u,"/tmp/i.zip"); z=zipfile.ZipFile("/tmp/i.zip"); open("ramdisk.img","wb").write(z.read([n for n in z.namelist() if n.endswith("ramdisk.img")][0]))'
+
       - name: Gradle kur ve çalıştır
         # NOT: Bu projede gradlew/gradle-wrapper.jar ikili dosyası YOK --
         # boyle bir dosyayi "zaten var" diye varsaymak yerine, Gradle'i
@@ -39,11 +46,14 @@ jobs:
       - name: Debug APK derle
         run: |
           set -o pipefail
-          gradle assembleDebug --stacktrace 2>&1 | tee build.log || {
+          gradle testDebugUnitTest assembleDebug --stacktrace 2>&1 | tee build.log || {
             MSG=$(grep -E "^e: |error:|ERROR|What went wrong|^> |AAPT" -A2 build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
             echo "::error::$MSG"
             exit 1
           }
+
+      - name: Ramdisk kontrolü
+        run: bash engine-build/check_ramdisk.sh
 
       - name: Doğrudan indirme linki oluştur
         env:
@@ -51,7 +61,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk android-virtual-master.apk
           gh release create "test-${{ github.run_number }}" android-virtual-master.apk --target "${{ github.sha }}" --prerelease \
-            --title "Android 5 deneme (ekran henuz yok)" \
+            --title "Android 5 - ekranli deneme" \
             --notes "Deneme surumu. QEMU (GPLv2) ve bagimliliklari Termux paketlerinden alinmistir; kaynak ve derleme tarifleri: https://github.com/termux/termux-packages"
 
       - name: APK'yı yükle (indirilebilir çıktı)
