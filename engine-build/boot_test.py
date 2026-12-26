@@ -18,7 +18,7 @@ zipfile.ZipFile("img.zip").extractall("img")
 d = os.path.dirname(glob.glob("img/**/system.img", recursive=True)[0])
 note("imaj", url + " " + str(sorted(os.listdir(d))))
 subprocess.check_call("truncate -s 256M cache.img && mkfs.ext4 -q -F cache.img", shell=True)
-shutil.copy(d + "/userdata.img", "data.img"); subprocess.call("truncate -s 1G data.img", shell=True)
+shutil.copy(d + "/userdata.img", "data.img"); subprocess.call("truncate -s 2G data.img", shell=True)
 cmd = ["qemu-system-aarch64", "-M", "virt", "-cpu", "cortex-a57", "-smp", "2", "-m", "1536", "-display", "none",
        "-serial", "file:serial.log", "-monitor", "none", "-nic", "none", "-kernel", d + "/kernel-ranchu",
        "-initrd", d + "/ramdisk.img", "-append",
@@ -26,7 +26,7 @@ cmd = ["qemu-system-aarch64", "-M", "virt", "-cpu", "cortex-a57", "-smp", "2", "
 # virt makinesinde virtio-mmio aygitlari ters sirada numaralanir
 for i, f in enumerate(["data.img", "cache.img", d + "/system.img"]):
     cmd += ["-drive", "if=none,format=raw,file=%s,id=d%d" % (f, i), "-device", "virtio-blk-device,drive=d%d" % i]
-try: subprocess.run(cmd, timeout=420, stderr=open("qemu.err", "w"))
+try: subprocess.run(cmd, timeout=600, stderr=open("qemu.err", "w"))
 except subprocess.TimeoutExpired: pass
 log = open("serial.log", errors="replace").read() if os.path.exists("serial.log") else ""
 note("qemu", open("qemu.err").read()[-800:] or "hata yok")
