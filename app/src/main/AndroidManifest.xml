@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        GUVENLIK NOTU (docs/SECURITY_AUDIT.md'ye bak):
+        Yalnizca gercekten kullanilan izinler listelendi. Kamera, konum,
+        rehber, SMS, harici depolama (legacy) gibi hicbir izin YOK çünkü
+        hicbiri bu uygulamanin islevi icin gerekmiyor.
+    -->
+
+    <!-- Imaj indirme ve (varsa) misafir sistemin internet erisimi icin -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- VM'i arka planda calisir tutabilmek icin (kullanici durdurana kadar) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <!-- Android 13+ icin on plan servis bildirimi gosterebilmek icin -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application
+        android:name=".AndroidVirtualMasterApp"
+        android:allowBackup="false"
+        android:label="Android Virtual Master"
+        android:icon="@drawable/ic_vm_notification"
+        android:theme="@style/Theme.AndroidVirtualMaster"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.AndroidVirtualMaster">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".engine.VmRuntimeService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Kullanicinin baslattigi sanal Android oturumunu surdurme" />
+        </service>
+
+    </application>
+</manifest>

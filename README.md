@@ -1,115 +1,41 @@
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
+# Android Virtual Master
 
-local lp = Players.LocalPlayer
-local enabled = false
-local buddhaSize = Vector3.new(80, 120, 80)
+Rootsuz ana cihazda, QEMU/TCG tabanli bir misafir Android sistemi calistirmayi
+hedefleyen bir Android uygulamasi icin **kaynak kod iskeleti**.
 
-local ScreenGui = Instance.new("ScreenGui", game.CoreGui)
-ScreenGui.ResetOnSpawn = false
+## ÖNEMLİ — ŞU AN NE DURUMDA
 
-local Frame = Instance.new("Frame", ScreenGui)
-Frame.Size = UDim2.new(0, 200, 0, 100)
-Frame.Position = UDim2.new(0.5, -100, 0.5, -50)
-Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-Frame.Active = true
-Instance.new("UICorner", Frame)
+Bu proje, bir sohbet asistaninin dosya konteynerinde yazildi. Bu konteynerde
+**Android SDK, Android NDK ve Google'in Maven deposuna aglar erisimi yok**.
+Bu yuzden:
 
-local Title = Instance.new("TextLabel", Frame)
-Title.Text = "BUDDHA HITBOX"
-Title.Size = UDim2.new(1, 0, 0, 30)
-Title.BackgroundTransparency = 1
-Title.TextColor3 = Color3.fromRGB(0, 255, 0)
+- Bu proje **burada derlenmedi**. Derlenmis, imzali bir APK **bu teslimatin
+  icinde yok** — boyle bir sey varsa yalan soylenmis demektir, boyle degil.
+- `app/` altindaki Kotlin kodu gercek, calisacak sekilde yazildi ama
+  **Android Studio'da senin acip Gradle sync + build yapman gerekiyor**.
+- `engine-build/` altindaki betikler QEMU'yu ARM64 Android hedefi icin
+  capraz derlemek icindir; bunlar da **NDK kurulu bir makinede** calistirilmali.
+  Bu konteynerde calistirilamadi, calistirilmadi.
 
-local Toggle = Instance.new("TextButton", Frame)
-Toggle.Size = UDim2.new(0.8, 0, 0, 40)
-Toggle.Position = UDim2.new(0.1, 0, 0.45, 0)
-Toggle.Text = "OFF"
-Toggle.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
+Yani: elindeki şey bir **iskele + gercek mantik kodu**, "tıkla-çalıştır" bir
+APK degil. Asagidaki `docs/BUILD_INSTRUCTIONS.md` dosyasi, bunu kendi
+bilgisayarinda gercek bir APK'ya donusturmek icin adim adim talimat icerir.
 
-local dragging = false
-local dragInput, dragStart, startPos
+## Mimari ozeti
 
-Frame.InputBegan:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		dragging = true
-		dragStart = input.Position
-		startPos = Frame.Position
-		
-		input.Changed:Connect(function()
-			if input.UserInputState == Enum.UserInputState.End then
-				dragging = false
-			end
-		end)
-	end
-end)
+```
+Kotlin UI (Jetpack Compose)
+   -> VmRepository (Room/SQLite)      : sanal cihaz profilleri
+   -> VirtualizationEngine (interface)
+        -> QemuTcgEngine              : qemu-system-aarch64 alt surec olarak
+   -> ImageManager                     : GSI indirme + SHA-256 dogrulama
+   -> GuestRootController              : misafir-ici root (Magisk benzeri boot patch)
+   -> DisplayStreamClient               : misafir framebuffer -> SurfaceView
+```
 
-Frame.InputChanged:Connect(function(input)
-	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-		dragInput = input
-	end
-end)
-
-UserInputService.InputChanged:Connect(function(input)
-	if input == dragInput and dragging then
-		local delta = input.Position - dragStart
-		Frame.Position = UDim2.new(
-			startPos.X.Scale,
-			startPos.X.Offset + delta.X,
-			startPos.Y.Scale,
-			startPos.Y.Offset + delta.Y
-		)
-	end
-end)
-
-local function updateToggleUI()
-	if enabled then
-		Toggle.Text = "ON"
-		Toggle.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
-	else
-		Toggle.Text = "OFF"
-		Toggle.BackgroundColor3 = Color3.fromRGB(170, 0, 0)
-	end
-end
-
-Toggle.MouseButton1Click:Connect(function()
-	enabled = not enabled
-	updateToggleUI()
-end)
-
-UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
-	if input.KeyCode == Enum.KeyCode.E then
-		enabled = not enabled
-		updateToggleUI()
-	end
-end)
-
-local function isBuddhaActive(char)
-	local root = char:FindFirstChild("HumanoidRootPart")
-	if not root then return false end
-	return root.Size.Magnitude > 6
-end
-
-local lastChar = nil
-local lastRoot = nil
-
-RunService.RenderStepped:Connect(function()
-	if not enabled then return end
-	
-	local char = lp.Character
-	if not char then return end
-	
-	if not isBuddhaActive(char) then return end
-	
-	local root = char:FindFirstChild("HumanoidRootPart")
-	if root and root ~= lastRoot then
-		pcall(function()
-			root.Size = buddhaSize
-			lastRoot = root
-		end)
-	end
-end)
-
-print("Buddha Hitbox Loaded")
+Detaylar icin `docs/` klasorune bak:
+- `docs/BUILD_INSTRUCTIONS.md` — gercek derleme adimlari
+- `docs/SUPPORTED_VERSIONS.md` — hangi Android surumu gercekten var, hangisi yok
+- `docs/SECURITY_AUDIT.md` — arastirilan/reddedilen bilesenler ve neden
+- `docs/LICENSES.md` — kullanilan her bilesenin lisansi
+- `docs/TEST_PLAN.md` — istenen 11 asamalik test listesi, her biri icin durum

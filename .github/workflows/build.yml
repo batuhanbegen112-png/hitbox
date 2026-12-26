@@ -1,0 +1,49 @@
+name: APK Derle
+
+# Bu dosya repo'ya her kod gönderdiğinde (push) otomatik calisir.
+# GitHub'in KENDI sunucusu, senin bilgisayarina ihtiyac olmadan derler.
+
+on:
+  push:
+    branches: [ "main", "android-virtual-master" ]
+  workflow_dispatch: {}   # "Actions" sekmesinden elle de tetiklenebilir
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu çek
+        uses: actions/checkout@v4
+
+      - name: JDK 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: Gradle kur ve çalıştır
+        # NOT: Bu projede gradlew/gradle-wrapper.jar ikili dosyası YOK --
+        # boyle bir dosyayi "zaten var" diye varsaymak yerine, Gradle'i
+        # dogrudan bu resmi action ile kuruyoruz. Boylece eksik/bozuk bir
+        # wrapper yuzunden sessizce basarisiz olma riski yok.
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Debug APK derle
+        run: gradle assembleDebug --stacktrace
+
+      - name: APK'yı yükle (indirilebilir çıktı)
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-virtual-master-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+# NOT: Bu is akisi, projede henuz derlenmemis olan QEMU ikilisini (.so)
+# icermiyor -- o adim (engine-build/) ayri, cunku NDK capraz derlemesi
+# cok daha uzun suruyor. Bu workflow sadece Kotlin/UI tarafinin GERCEKTEN
+# derlenip derlenmedigini dogrulayan ilk, hizli bir kontrol.
