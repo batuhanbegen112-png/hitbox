@@ -23,14 +23,13 @@ def send(c, w=20):
     p.stdin.write((c + "\n").encode()); p.stdin.flush(); time.sleep(w)
 def has(x): return x in open("serial.txt", errors="replace").read()
 time.sleep(240)
-send("id; ls -l /dev/graphics /dev/vport*; dmesg | grep -iE 'vfb|fb0|frame'", 20)
-for i in range(24):
+for i in range(30):
     send("echo BOOT=$(getprop sys.boot_completed)", 20)
-    if i % 4 == 3: send("screencap -p > $(ls /dev/vport*)", 40)
     if has("BOOT=1"): break
 time.sleep(60)
-send("input keyevent 82", 30)
-send("screencap -p > $(ls /dev/vport*)", 90)
-send("getprop | grep init.svc; ps | grep -E 'system_server|surfaceflinger|launcher|zygote'", 30)
-send("logcat -d -s SurfaceFlinger:* DEBUG:* gralloc:* AndroidRuntime:E libEGL:* > /dev/ttyAMA0", 60)
+send("P=$(ls /dev/vport*); input keyevent 82", 30)
+send("screencap -p /data/s.png; ls -l /data/s.png; cat /data/s.png > $P; echo A=$?", 90)
+send("echo MARKRAW; screencap /data/s.raw; ls -l /data/s.raw; dd if=/data/s.raw of=$P bs=65536; echo B=$?", 90)
+send("input tap 240 750", 40)
+send("screencap -p /data/t.png; ls -l /data/t.png; cat /data/t.png > $P; echo C=$?", 90)
 p.kill()

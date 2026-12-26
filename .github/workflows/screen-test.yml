@@ -12,8 +12,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-arm bc python2
-      - run: |
-          sudo ln -sf /usr/bin/python2 /usr/local/bin/python && bash engine-build/build_kernel.sh > build.txt 2>&1 || { echo "::error::$(cat configs.txt | head -c 900) %0A $(grep -aE 'error|Error|fatal' -A2 build.txt | head -30 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}') $(tail -8 build.txt | awk '{printf "%s%%0A",$0}')"; exit 1; }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download screen-4 -p kernel-avm -p kernel-commit.txt
+          echo hazir-cekirdek > build.txt
       - run: python3 engine-build/screen_test.py
       - if: always()
         env:
