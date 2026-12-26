@@ -20,7 +20,7 @@ note("imaj", url + " " + str(sorted(os.listdir(d))))
 subprocess.check_call("truncate -s 256M cache.img && mkfs.ext4 -q -F cache.img", shell=True)
 shutil.copy(d + "/userdata.img", "data.img"); subprocess.call("truncate -s 1G data.img", shell=True)
 cmd = ["qemu-system-aarch64", "-M", "virt", "-cpu", "cortex-a57", "-smp", "2", "-m", "1536", "-display", "none",
-       "-serial", "file:serial.log", "-monitor", "none", "-nic", "none", "-kernel", d + "/kernel-qemu",
+       "-serial", "file:serial.log", "-monitor", "none", "-nic", "none", "-kernel", d + "/kernel-ranchu",
        "-initrd", d + "/ramdisk.img", "-append",
        "console=ttyAMA0 earlycon=pl011,0x9000000 earlyprintk androidboot.hardware=ranchu androidboot.console=ttyAMA0 androidboot.selinux=permissive"]
 # virt makinesinde virtio-mmio aygitlari ters sirada numaralanir
@@ -31,5 +31,6 @@ except subprocess.TimeoutExpired: pass
 log = open("serial.log", errors="replace").read() if os.path.exists("serial.log") else ""
 note("qemu", open("qemu.err").read()[-800:] or "hata yok")
 note("ozet", "satir=%d zygote=%s system_server=%s surfaceflinger=%s" % (log.count("\n"), "zygote" in log, "system_server" in log, "surfaceflinger" in log))
-note("seri-son", log[-3500:] or "SERI CIKTI YOK")
-note("seri-onemli", "\n".join(l for l in log.splitlines() if re.search(r"init:|panic|zygote|surfaceflinger|vd[abc]|EXT4", l))[-3500:] or "-")
+f = "\n".join(l for l in log.splitlines() if "untracked pid" not in l and "healthd" not in l)
+note("seri-bas", f[:3800] or "SERI CIKTI YOK")
+note("seri-son", f[-3800:] or "-")
