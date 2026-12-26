@@ -25,6 +25,8 @@ done
 ./scripts/config -e FB -e FB_VIRTUAL -e VIRTIO_CONSOLE -e VIRTIO -e VIRTIO_MMIO -e VIRTIO_BLK -e VIRTIO_NET -e SERIAL_AMBA_PL011 -e SERIAL_AMBA_PL011_CONSOLE -e EXT4_FS -e EXT4_FS_SECURITY \
   -e STAGING -e ANDROID -e ANDROID_BINDER_IPC -e ASHMEM -e ANDROID_LOGGER -e ANDROID_LOW_MEMORY_KILLER -e ANDROID_TIMED_OUTPUT -e SYNC -e SW_SYNC -e ION -e SECURITY_SELINUX -e INPUT_EVDEV -e TUN
 "${M[@]}" olddefconfig
+grep -E "CONFIG_FB=|CONFIG_FB_VIRTUAL|VIRTIO_CONSOLE" .config > ../fbconfig.txt || true
+cat ../fbconfig.txt
 "${M[@]}" -j"$(nproc)" Image 2>&1 | tail -40
 cp arch/arm64/boot/Image ../kernel-avm
 git rev-parse HEAD > ../kernel-commit.txt
