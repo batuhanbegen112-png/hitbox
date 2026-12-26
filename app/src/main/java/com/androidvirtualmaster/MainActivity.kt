@@ -16,6 +16,14 @@ import com.androidvirtualmaster.ui.HomeScreen
 import com.androidvirtualmaster.ui.NewVmScreen
 import com.androidvirtualmaster.vm.VmManager
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.androidvirtualmaster.engine.EngineTest
 
 private sealed class Screen {
     data object Home : Screen()
@@ -39,10 +47,26 @@ class MainActivity : ComponentActivity() {
                         initialValue = EngineState.Idle
                     )
 
-                    when (val current = screen) {
+                    var testResult by remember { mutableStateOf<String?>(null) }
+                    testResult?.let { msg ->
+                        AlertDialog(
+                            onDismissRequest = { testResult = null },
+                            confirmButton = { TextButton(onClick = { testResult = null }) { Text("Tamam") } },
+                            title = { Text("Motor testi") },
+                            text = { Text(msg, Modifier.verticalScroll(rememberScrollState())) }
+                        )
+                    }
+
+                    when (screen) {
                         is Screen.Home -> HomeScreen(
                             devices = devices,
                             engineState = engineState,
+                            onTestEngine = {
+                                testResult = "Çalışıyor, bekle…"
+                                lifecycleScope.launch {
+                                    testResult = withContext(Dispatchers.IO) { EngineTest.run(applicationContext) }
+                                }
+                            },
                             onCreateNew = { screen = Screen.NewVm },
                             onOpen = { device ->
                                 lifecycleScope.launch {

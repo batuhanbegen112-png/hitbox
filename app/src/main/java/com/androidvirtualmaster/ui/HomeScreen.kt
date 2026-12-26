@@ -17,6 +17,7 @@ import com.androidvirtualmaster.engine.EngineState
 fun HomeScreen(
     devices: List<VirtualDevice>,
     engineState: EngineState,
+    onTestEngine: () -> Unit,
     onCreateNew: () -> Unit,
     onOpen: (VirtualDevice) -> Unit
 ) {
@@ -31,6 +32,7 @@ fun HomeScreen(
         Column(Modifier.padding(padding).fillMaxSize().padding(16.dp)) {
 
             EngineStatusBanner(engineState)
+            Button(onClick = onTestEngine) { Text("Motoru test et") }
 
             Spacer(Modifier.height(12.dp))
             Text("Sanal Cihazlarım", style = MaterialTheme.typography.titleMedium)

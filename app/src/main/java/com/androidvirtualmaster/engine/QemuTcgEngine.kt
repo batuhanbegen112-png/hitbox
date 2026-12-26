@@ -90,6 +90,7 @@ class QemuTcgEngine(private val context: Context) : VirtualizationEngine {
                 .directory(context.filesDir)
                 .redirectErrorStream(false)
             pb.environment()["HOME"] = context.filesDir.absolutePath
+            pb.environment()["LD_LIBRARY_PATH"] = EngineTest.prepareLibs(context).path
             val proc = pb.start()
             process = proc
 

@@ -21,6 +21,9 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: QEMU motorunu ekle
+        run: python3 engine-build/bundle_qemu.py
+
       - name: Gradle kur ve çalıştır
         # NOT: Bu projede gradlew/gradle-wrapper.jar ikili dosyası YOK --
         # boyle bir dosyayi "zaten var" diye varsaymak yerine, Gradle'i
