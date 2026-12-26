@@ -30,8 +30,9 @@ object Vm {
     private var process: Process? = null
     private val ui = Handler(Looper.getMainLooper())
 
-    private fun dir(c: Context) = File(c.filesDir, "android5").apply { mkdirs() }
-    fun refresh(c: Context) { installed = File(dir(c), "ok").exists() }
+    private var dirPath = ""
+    private fun dir(c: Context) = File(c.filesDir, "android5").apply { mkdirs(); dirPath = path }
+    fun refresh(c: Context) { installed = File(dir(c), "ok").exists(); saved = File(dir(c), "snap").exists() }
 
     fun install(c: Context) {
         if (busy != null) return
@@ -84,6 +85,17 @@ object Vm {
         }
     }
 
+    var saved by mutableStateOf(false); private set
+    var note by mutableStateOf(""); private set
+    private val cores get() = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
+
+    private fun qemuImg(c: Context, vararg a: String) {
+        val pb = ProcessBuilder(listOf("${c.applicationInfo.nativeLibraryDir}/libqemu_img.so") + a).redirectErrorStream(true)
+        pb.environment()["LD_LIBRARY_PATH"] = EngineTest.prepareLibs(c).path
+        val p = pb.start(); val out = p.inputStream.bufferedReader().readText()
+        check(p.waitFor() == 0) { out }
+    }
+
     fun start(c: Context, ramMb: Int) {
         if (running || !installed) return
         try {
@@ -91,38 +103,56 @@ object Vm {
             c.assets.open("kernel-avm").use { i -> File(d, "kernel").outputStream().use { i.copyTo(it) } }
             Ramdisk.patch(File(d, "ramdisk.img"), File(d, "rd.img"))
             val sock = File(d, "s").apply { delete() }
+            val mon = File(d, "m").apply { delete() }
+            // Anlik durum kaydi icin diskler qcow2 katmani uzerinden kullanilir
+            listOf("data", "cache", "system").forEach {
+                if (!File(d, "$it.qcow2").exists()) qemuImg(c, "create", "-f", "qcow2", "-F", "raw", "-b", "$d/$it.img", "$d/$it.qcow2")
+            }
+            val snap = File(d, "snap")
+            val resume = snap.exists() && snap.readText() == "$ramMb $cores"
+            if (!resume) snap.delete()
             val cmd = mutableListOf("${c.applicationInfo.nativeLibraryDir}/libqemu_system_aarch64.so",
-                "-M", "virt", "-cpu", "cortex-a57", "-smp", "2", "-accel", "tcg", "-m", "$ramMb",
-                "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "none",
+                "-M", "virt", "-cpu", "cortex-a57", "-smp", "$cores", "-accel", "tcg,thread=multi,tb-size=512", "-m", "$ramMb",
+                "-nodefaults", "-display", "none", "-serial", "stdio", "-monitor", "unix:$mon,server=on,wait=off",
                 "-kernel", "$d/kernel", "-initrd", "$d/rd.img", "-append",
                 "console=ttyAMA0 androidboot.hardware=ranchu androidboot.console=ttyAMA0 androidboot.selinux=permissive qemu=1 qemu.gles=0 video=vfb:enable vfb.vfb_enable=1 vfb.videomemorysize=8388608",
                 "-device", "virtio-serial-device", "-chardev", "socket,id=scr,path=$sock,server=on,wait=off",
                 "-device", "virtserialport,chardev=scr,name=scr")
             // virt makinesi virtio-mmio disklerini ters sirada numaralar: system = vda
-            listOf("data.img", "cache.img", "system.img").forEachIndexed { i, f ->
-                cmd += listOf("-drive", "if=none,format=raw,file=$d/$f,id=d$i", "-device", "virtio-blk-device,drive=d$i")
+            listOf("data.qcow2", "cache.qcow2", "system.qcow2").forEachIndexed { i, f ->
+                cmd += listOf("-drive", "if=none,format=qcow2,file=$d/$f,id=d$i", "-device", "virtio-blk-device,drive=d$i")
             }
+            if (resume) cmd += listOf("-loadvm", "hizli")
             val pb = ProcessBuilder(cmd).redirectErrorStream(true)
             pb.environment()["LD_LIBRARY_PATH"] = EngineTest.prepareLibs(c).path
             val p = pb.start()
             process = p; running = true; log = ""; stage = 1
-            booted = false; frame = null
+            booted = resume; frame = null; saved = resume; note = if (resume) "Kayıtlı durumdan açılıyor…" else ""
             thread { readFrames(p, sock) }
             thread {
                 // Konsol hazir olunca ekran dongusunu baslat, sonra acilisi sor
                 var started = false
+                if (resume) {
+                    Thread.sleep(8000)
+                    send(""); send("rm /data/local/tmp/p")
+                    ui.post { stage = stages.size; note = "" }
+                }
                 while (p.isAlive && !booted) {
                     Thread.sleep(15000)
                     if (!started && "root@" in log) {
-                        send("(P=$(ls /dev/vport*); while true; do read X < /sys/class/graphics/fb0/pan; S=0; case ${'$'}X in *,800) S=375;; esac; dd if=/dev/graphics/fb0 of=${'$'}P bs=4096 skip=${'$'}S count=375 2>/dev/null; sleep 1; done) &")
+                        send("rm /data/local/tmp/p; (P=$(ls /dev/vport*); while true; do if [ -f /data/local/tmp/p ]; then sleep 2; continue; fi; read X < /sys/class/graphics/fb0/pan; S=0; case ${'$'}X in *,800) S=375;; esac; dd if=/dev/graphics/fb0 of=${'$'}P bs=4096 skip=${'$'}S count=375 2>/dev/null; sleep 2; done) &")
                         started = true
                     } else if (!started) send("") else send("echo BOOT=$(getprop sys.boot_completed)")
                 }
-                if (p.isAlive) { send("svc power stayon true"); send("input keyevent 82") }
+                if (p.isAlive && !resume) {
+                    send("svc power stayon true"); send("input keyevent 82")
+                    listOf("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+                        .forEach { send("settings put global $it 0") }
+                }
             }
             thread {
                 val b = ByteArray(4096); val all = StringBuilder()
-                var reached = 1
+                var reached = if (resume) stages.size else 1
                 runCatching {
                     while (true) {
                         val n = p.inputStream.read(b); if (n < 0) break
@@ -135,7 +165,11 @@ object Vm {
                         ui.post { log = tail; stage = s }
                     }
                 }
-                ui.post { running = false }
+                ui.post {
+                    running = false; frame = null
+                    // Kayit yuklenemediyse bir sonraki acilis normal olsun
+                    if (resume && p.waitFor() != 0 && process === p) { File(dir(c), "snap").delete(); saved = false; note = "Kayıt açılamadı, tekrar Başlat." }
+                }
             }
         } catch (e: Exception) { log = "Başlatma hatası: $e"; running = false }
     }
@@ -164,6 +198,36 @@ object Vm {
         thread { runCatching { p.outputStream.write("$cmd\n".toByteArray()); p.outputStream.flush() } }
     }
 
-    fun stop() { process?.destroy(); process = null; running = false; stage = 0; frame = null }
-    fun delete(c: Context) { stop(); dir(c).deleteRecursively(); installed = false; log = "" }
+    /** Durumu diske yazar ve kapatir: sonraki Baslat, Android'i yeniden acmadan surdurur. */
+    fun sleep(c: Context, ramMb: Int) {
+        if (!running || !booted) return
+        busy = "Durum kaydediliyor, uygulamayı kapatma…"
+        thread {
+            val error = runCatching {
+                send("touch /data/local/tmp/p"); Thread.sleep(20000)
+                val s = LocalSocket()
+                s.connect(LocalSocketAddress(File(dir(c), "m").path, LocalSocketAddress.Namespace.FILESYSTEM))
+                s.soTimeout = 600_000
+                val input = s.inputStream
+                fun prompt(): String {
+                    val out = StringBuilder()
+                    while (!out.endsWith("(qemu) ")) { val x = input.read(); check(x >= 0) { "bağlantı koptu" }; out.append(x.toChar()) }
+                    return out.toString()
+                }
+                prompt()
+                s.outputStream.write("savevm hizli\n".toByteArray())
+                val reply = prompt(); s.close()
+                check("Error" !in reply) { reply.takeLast(200) }
+                File(dir(c), "snap").writeText("$ramMb $cores")
+            }.exceptionOrNull()
+            ui.post {
+                busy = null
+                if (error == null) { stop(keep = true); saved = true; note = "Kaydedildi." }
+                else { note = "Kaydedilemedi: ${error.message}"; send("rm /data/local/tmp/p") }
+            }
+        }
+    }
+
+    fun stop(keep: Boolean = false) { if (!keep && running) { File(dirPath, "snap").delete(); saved = false }; process?.destroy(); process = null; running = false; stage = 0; frame = null }
+    fun delete(c: Context) { stop(); dir(c).deleteRecursively(); saved = false; installed = false; log = "" }
 }

@@ -34,6 +34,12 @@ jobs:
           gh release download screen-6 -p kernel-avm -O app/src/main/assets/kernel-avm
           python3 -c 'exec(open("engine-build/image_info.py").read()); import urllib.request,zipfile; u=open("app/src/main/assets/image.txt").read().split()[0]; urllib.request.urlretrieve(u,"/tmp/i.zip"); z=zipfile.ZipFile("/tmp/i.zip"); open("ramdisk.img","wb").write(z.read([n for n in z.namelist() if n.endswith("ramdisk.img")][0]))'
 
+      - name: Sabit imza anahtarı (güncellemeler verileri silmesin)
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: avm-debug-keystore-1
+
       - name: Gradle kur ve çalıştır
         # NOT: Bu projede gradlew/gradle-wrapper.jar ikili dosyası YOK --
         # boyle bir dosyayi "zaten var" diye varsaymak yerine, Gradle'i
@@ -61,7 +67,7 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk android-virtual-master.apk
           gh release create "test-${{ github.run_number }}" android-virtual-master.apk --target "${{ github.sha }}" --prerelease \
-            --title "Android 5 - ekranli deneme" \
+            --title "Android 5 - sekmeli arayuz, uyut/devam" \
             --notes "Deneme surumu. QEMU (GPLv2) ve bagimliliklari Termux paketlerinden alinmistir; kaynak ve derleme tarifleri: https://github.com/termux/termux-packages"
 
       - name: APK'yı yükle (indirilebilir çıktı)

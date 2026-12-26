@@ -9,7 +9,7 @@ for block in get(BASE + "dists/stable/main/binary-aarch64/Packages").decode().sp
     d = dict(re.findall(r"^([\w-]+): (.*)$", block, re.M))
     if "Package" in d: pk[d["Package"]] = d
 root = tempfile.mkdtemp(); seen = set()
-todo = ["qemu-system-aarch64-headless"]
+todo = ["qemu-system-aarch64-headless", "qemu-utils"]
 while todo:
     n = todo.pop()
     if n in seen or n not in pk: continue
@@ -29,7 +29,8 @@ def needed(f):
 exe = usr + "/bin/qemu-system-aarch64"
 shutil.copy(exe, out + "/libqemu_system_aarch64.so")
 SYSTEM = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
-queue, mapping = needed(exe), {}
+shutil.copy(usr + "/bin/qemu-img", out + "/libqemu_img.so")
+queue, mapping = needed(exe) + needed(usr + "/bin/qemu-img"), {}
 while queue:
     n = queue.pop()
     if n in mapping or n in SYSTEM: continue
